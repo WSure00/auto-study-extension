@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>课程自动连续学习助手</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>课程自动连续学习助手</h1>
+    <div id="phase" class="phase">读取状态…</div>
+  </header>
+
+  <section class="card status">
+    <div class="row"><span class="k">当前小节</span><span class="v" id="section">—</span></div>
+    <div class="row"><span class="k">视频进度</span><span class="v" id="videoTime">—</span></div>
+    <div class="row"><span class="k">今日已学</span><span class="v" id="today">—</span></div>
+    <div class="row" id="reasonRow"><span class="k">说明</span><span class="v" id="reason">—</span></div>
+    <div class="btns">
+      <button id="toggle" class="primary">暂停</button>
+      <button id="save">保存设置</button>
+      <button id="reset">恢复默认</button>
+    </div>
+    <div id="saved" class="hint"></div>
+  </section>
+
+  <section class="card">
+    <h2>学习时间</h2>
+    <label class="field"><span>每天学习时间段</span><input id="windows" placeholder="08:30-12:00, 13:30-18:00（留空 = 全天）"></label>
+    <div class="field"><span>每周学习日</span>
+      <span class="days" id="days"></span>
+    </div>
+    <label class="field"><span>每天最多学习（小时）</span><input id="maxHours" type="number" min="0.5" step="0.5"></label>
+    <label class="field"><span>连续学习（分钟）后休息</span><input id="breakEvery" type="number" min="0" step="5"></label>
+    <label class="field"><span>每次休息（分钟）</span><input id="breakMin" type="number" min="1" step="1"></label>
+  </section>
+
+  <section class="card">
+    <h2>自动播放</h2>
+    <label class="field"><span>模拟鼠标移动间隔（分钟）</span><input id="mouseEvery" type="number" min="1" step="1"></label>
+    <div class="field"><span>换课前随机停留（秒）</span>
+      <span class="pair"><input id="gapMin" type="number" min="0" step="1"> ~ <input id="gapMax" type="number" min="1" step="1"></span>
+    </div>
+    <label class="check"><input id="autoNext" type="checkbox"> 一门课学完后自动打开培训班里的下一门</label>
+    <label class="check"><input id="keepAwake" type="checkbox"> 学习时尽量保持屏幕常亮（不要最小化标签页）</label>
+    <label class="check"><input id="notify" type="checkbox"> 浏览器通知（换课、被顶掉、需要人工处理）</label>
+  </section>
+
+  <section class="card">
+    <h2>最近日志</h2>
+    <pre id="logs">—</pre>
+  </section>
+
+  <footer>真实播放、单会话：不倍速、不多开、不伪造进度。运行时请勿在其它窗口或设备打开课程。</footer>
+  <script src="popup.js"></script>
+</body>
+</html>

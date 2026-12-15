@@ -1,0 +1,28 @@
+* { box-sizing: border-box; }
+body { width: 380px; margin: 0; font: 13px/1.5 -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; color: #222; background: #f4f6f8; }
+header { padding: 12px 14px 10px; background: #1f6feb; color: #fff; }
+header h1 { margin: 0 0 4px; font-size: 15px; }
+.phase { font-size: 12px; opacity: .95; }
+.phase::before { content: "● "; }
+.phase.ok::before { color: #7CFC9A; } .phase.warn::before { color: #ffd66b; } .phase.off::before { color: #ffb3b3; }
+.card { margin: 10px 12px; padding: 10px 12px; background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.card h2 { margin: 0 0 6px; font-size: 13px; color: #555; }
+.row { display: flex; gap: 8px; padding: 2px 0; }
+.k { flex: 0 0 64px; color: #666; } .v { flex: 1; word-break: break-all; }
+.btns { display: flex; gap: 8px; margin-top: 8px; }
+button { flex: 1; padding: 6px 0; border: 1px solid #c9d1d9; border-radius: 6px; background: #f6f8fa; cursor: pointer; font-size: 13px; }
+button:hover { background: #eef1f4; }
+button.primary { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+button.primary:hover { background: #1a5fd0; }
+.hint { font-size: 12px; color: #1a7f37; min-height: 16px; margin-top: 4px; }
+.field { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.field > span:first-child { flex: 0 0 150px; color: #444; }
+input[type=text], input:not([type]) { flex: 1; padding: 4px 6px; border: 1px solid #c9d1d9; border-radius: 5px; font-size: 12px; }
+input[type=number] { width: 64px; padding: 4px 6px; border: 1px solid #c9d1d9; border-radius: 5px; font-size: 12px; }
+.pair { display: flex; align-items: center; gap: 4px; }
+.days { display: flex; gap: 2px; flex-wrap: wrap; }
+.days label { padding: 1px 5px; border: 1px solid #c9d1d9; border-radius: 4px; font-size: 12px; cursor: pointer; }
+.days input { margin-right: 2px; }
+.check { display: block; padding: 3px 0; cursor: pointer; }
+pre { margin: 0; max-height: 120px; overflow: auto; font: 11px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; color: #333; }
+footer { padding: 6px 14px 12px; font-size: 11px; color: #888; }
