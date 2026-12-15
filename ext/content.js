@@ -28,14 +28,28 @@
   const st = {
     ticks: 0, lastMouse: 0, continuous: 0, breakUntil: 0, pausedAt: 0,
     doneSince: 0, jumping: false, humanNotified: '', notPending: 0,
+    conflictNotified: false, nextTryAt: 0,
     phase: 'idle', reason: '', logs: [],
   };
 
   const $ = (sel) => document.querySelector(sel);
   const video = () => $('video');
   const onCoursePage = () => location.hash.indexOf('#/study/course/detail/') === 0;
-  const currentCourseId = () => (/course\/detail\/\d+&([0-9a-f-]{36})/.exec(location.hash) || [])[1] || '';
-  const classId = () => (/course\/detail\/[^\s/]+\/\d+\/\d+\/([0-9a-f-]{36})/.exec(location.hash) || [])[1] || '';
+  // 课程页地址有两种：#/study/course/detail/11&<课程>/5/0/<培训班> 和 #/study/course/detail/<课程>
+  const currentCourseId = () => (/course\/detail\/(?:\d+&)?([0-9a-f-]{36})/.exec(location.hash) || [])[1] || '';
+  function classId() {
+    const m = /course\/detail\/[^\s/]+\/\d+\/\d+\/([0-9a-f-]{36})/.exec(location.hash);
+    if (m) return m[1];
+    // 短地址里没有培训班编号：课程页上「所属培训班」的链接里有
+    const a = document.querySelector('a[href*="class-detail/"]');
+    const m2 = a && /class-detail\/([0-9a-f-]{36})/.exec(a.getAttribute('href') || '');
+    return (m2 && m2[1]) || '';
+  }
+  // 被顶掉：平台把本页跳到 #/study/errors/<课程>，页面文字是「您已打开新的课程详情页」
+  function onConflictPage() {
+    if (location.hash.indexOf('#/study/errors/') !== 0) return false;
+    return /已打开新的课程详情页|同时学习多门/.test((document.body && document.body.innerText) || '');
+  }
 
   // ---------- 日志 / 状态（给插件弹窗看） ----------
   function log(...a) {
@@ -60,7 +74,8 @@
 
   // ---------- 每日累计（存在浏览器本地） ----------
   function today() {
-    const d = new Date().toISOString().slice(0, 10);
+    const n = new Date(); // 用本地日期：UTC 日期会在早上 8 点才翻篇
+    const d = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0');
     let s = {};
     try { s = JSON.parse(localStorage.getItem('autoLearnDay') || '{}'); } catch (e) { /* ignore */ }
     if (s.date !== d) s = { date: d, seconds: 0 };
@@ -153,13 +168,15 @@
     if (!cls) return [];
     try {
       const r = await fetch('../api/v1/training/student/class-course/activity-list?classId=' + cls + '&required=&page=1&pageSize=500', { headers: authHeaders(), credentials: 'same-origin' });
+      if (!r.ok) return null;
       const j = await r.json();
-      return (j && j.items) || [];
-    } catch (e) { return []; }
+      return (j && j.items) || null; // 没有 items（登录过期等）按失败处理，别误报「全部完成」
+    } catch (e) { return null; }
   }
   async function gotoNextCourse(currentId) {
     const cls = classId(); // 培训班编号：跳下一门课时地址栏要用（没有它 fetchCourses 会返回空列表）
     const list = await fetchCourses();
+    if (list === null) { st.jumping = false; st.nextTryAt = Date.now() + 60000; log('读取课程列表失败，1 分钟后重试'); return false; }
     const next = list.find((c) => c.courseFinishStatus !== 1 && c.courseId !== currentId);
     if (!next) { notify('全部完成', '培训班里的课程都学完了。'); log('没有待学的课程了'); st.jumping = false; return false; }
     const gap = opt.gapSeconds[0] + Math.random() * (opt.gapSeconds[1] - opt.gapSeconds[0]);
@@ -169,7 +186,11 @@
     location.hash = '#/study/course/detail/11&' + next.courseId + '/5/0/' + cls;
     return true;
   }
-  window.addEventListener('hashchange', () => { st.doneSince = 0; st.jumping = false; st.notPending = 0; st.humanNotified = ''; log('已切换到课程 ' + currentCourseId().slice(0, 8) + '…'); });
+  window.addEventListener('hashchange', () => {
+    st.doneSince = 0; st.jumping = false; st.notPending = 0; st.humanNotified = '';
+    st.conflictNotified = false; st.nextTryAt = 0;
+    if (onCoursePage()) log('已切换到课程 ' + (currentCourseId().slice(0, 8) || '…'));
+  });
 
   // ---------- 通知 ----------
   function notify(title, body) {
@@ -187,8 +208,18 @@
   // ---------- 主循环（每 5 秒） ----------
   async function tick() {
     st.ticks += 1;
+    if (onConflictPage()) {                      // 本页被其它窗口 / 设备顶掉了：只提示一次，不自动点「继续学习」（会和对方来回抢）
+      if (!st.conflictNotified) {
+        st.conflictNotified = true;
+        st.phase = 'conflict'; st.reason = '你在其它窗口或设备也打开了课程，请只保留一个，然后点页面上的「继续学习」';
+        log('课程被顶掉：请关闭其它学习页面，然后点「继续学习」');
+        notify('课程被顶掉', '你在其它窗口或设备也打开了课程。请只保留这一个学习页面，然后点页面上的「继续学习」。');
+        publish();
+      }
+      return;
+    }
     if (!onCoursePage()) return; // 非课程页面不发布状态，避免覆盖课程页的状态
-    if (!opt.enabled) { st.phase = 'disabled'; st.reason = '已在插件里暂停'; publish(); return; }
+    if (!opt.enabled) { pause(); st.phase = 'disabled'; st.reason = '已在插件里暂停'; publish(); return; }
     if (st.jumping) { publish(); return; }
     handleAlerts();
     moveMouse();
@@ -204,6 +235,7 @@
       return;
     }
     st.pausedAt = 0;
+    if (st.breakUntil) { st.breakUntil = 0; log('休息结束，继续学习'); }
     const list = sections();
     if (!list.length) { st.phase = 'loading'; publish(); return; }
     const pending = list.filter(isPending);
@@ -212,7 +244,7 @@
     if (!pending.length) {                       // 本课程全部学完
       st.phase = 'course_done'; st.reason = '本课程已学完';
       if (!st.doneSince) st.doneSince = Date.now();
-      else if (Date.now() - st.doneSince > 8000 && opt.autoNextCourse && classId()) {
+      else if (Date.now() - st.doneSince > 8000 && opt.autoNextCourse && classId() && Date.now() >= st.nextTryAt) {
         st.jumping = true;
         pause();
         notify('课程完成', '已学完一门课，正在打开下一门');

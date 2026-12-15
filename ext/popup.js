@@ -51,12 +51,14 @@ function save(o, msg) {
 
 const PHASES = {
   studying: ['运行中，正在学习', 'ok'], waiting: ['等待中', 'warn'], course_done: ['课程已学完', 'ok'], needs_human: ['需要人工处理', 'warn'],
+  conflict: ['课程被顶掉', 'warn'],
   disabled: ['已暂停', 'off'], idle: ['未打开课程页面', 'warn'], loading: ['页面加载中…', 'warn'], paused: ['视频未播放', 'warn'],
 };
 function renderStatus(s) {
   const ph = $('phase');
   if (!s) { ph.textContent = '在 mooc.ctt.cn 打开课程页面后开始工作'; ph.className = 'phase warn'; return; }
-  if (s.updated && Date.now() - s.updated > 30000) s = Object.assign({}, s, { phase: 'idle', reason: '插件最近 30 秒没有活动，请在 mooc.ctt.cn 打开课程页面' });
+  // 「被顶掉」只提示一次，之后不再更新，所以超过 30 秒也保留这个状态；其它状态过期就当作没在课程页
+  if (s.updated && Date.now() - s.updated > 30000 && s.phase !== 'conflict') s = Object.assign({}, s, { phase: 'idle', reason: '插件最近 30 秒没有活动，请在 mooc.ctt.cn 打开课程页面' });
   const [txt, cls] = PHASES[s.phase] || [s.phase, 'warn'];
   ph.textContent = txt + (s.updated ? '（更新于 ' + new Date(s.updated).toTimeString().slice(0, 8) + '）' : '');
   ph.className = 'phase ' + cls;
