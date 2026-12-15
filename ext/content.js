@@ -158,6 +158,7 @@
     } catch (e) { return []; }
   }
   async function gotoNextCourse(currentId) {
+    const cls = classId(); // 培训班编号：跳下一门课时地址栏要用（没有它 fetchCourses 会返回空列表）
     const list = await fetchCourses();
     const next = list.find((c) => c.courseFinishStatus !== 1 && c.courseId !== currentId);
     if (!next) { notify('全部完成', '培训班里的课程都学完了。'); log('没有待学的课程了'); st.jumping = false; return false; }
@@ -216,7 +217,8 @@
         pause();
         notify('课程完成', '已学完一门课，正在打开下一门');
         log('课程完成，准备打开下一门');
-        gotoNextCourse(currentCourseId()).then((ok) => { if (!ok) st.jumping = false; });
+        gotoNextCourse(currentCourseId()).then((ok) => { if (!ok) st.jumping = false; })
+          .catch((e) => { st.jumping = false; log('打开下一门课失败：' + (e && e.message ? e.message : e)); });
       }
       publish();
       return;
