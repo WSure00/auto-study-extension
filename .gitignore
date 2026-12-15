@@ -1,0 +1,16 @@
+# 打包 / 私钥（zip 是要发布的产物，不忽略）
+*.pem
+*.crx
+*.xpi
+
+# 系统 / 编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# 依赖 / 日志 / 临时文件
+node_modules/
+*.log
+tmp/

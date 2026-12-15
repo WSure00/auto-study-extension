@@ -1,0 +1,28 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 自检（并确认 tag 版本与 manifest 一致）
+        run: bash scripts/check.sh --expect-version "${GITHUB_REF_NAME#v}"
+      - name: 打包
+        run: bash scripts/package.sh
+      - name: 创建 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" auto-learn-extension.zip \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes
