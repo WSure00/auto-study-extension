@@ -1,5 +1,12 @@
 # 更新日志
 
+## v1.2.0
+
+- 新增：更新脚本 `update.bat` / `update.ps1`（Windows 双击）和 `update.sh`（macOS / Linux），
+  从 GitHub 拉最新版本覆盖扩展文件；三个脚本和 `安装说明.txt` 一起打进 zip。
+- 新增：插件面板打开时检查 GitHub 上有没有新版本，有就显示版本号和下载链接（不申请新权限）。
+- 新增：油猴脚本版支持自动更新（`@updateURL` / `@downloadURL`）；设置可用 `__autoLearnCtl.save()` 存到页面本地，更新不丢。
+
 ## v1.1.0
 
 以下问题都在真实课程页上实测发现并修复：

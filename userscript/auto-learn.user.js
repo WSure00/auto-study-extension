@@ -1,11 +1,13 @@
 // ==UserScript==
 // @name         智学云 MOOC 自动连续学习（mooc.ctt.cn）
 // @namespace    auto-learn
-// @version      0.3.0
+// @version      0.4.0
 // @description  真实播放、单会话：定时模拟鼠标移动防“防挂机”暂停，自动点弹窗，按时间段暂停/继续，一门课学完自动打开下一门。不倍速、不多开、不伪造进度。
 // @match        https://mooc.ctt.cn/*
 // @run-at       document-idle
 // @grant        none
+// @updateURL    https://raw.githubusercontent.com/WSure00/auto-study-extension/main/userscript/auto-learn.user.js
+// @downloadURL  https://raw.githubusercontent.com/WSure00/auto-study-extension/main/userscript/auto-learn.user.js
 // ==/UserScript==
 
 (function () {
@@ -35,6 +37,12 @@
     notify: true,
   };
   // ======== 选项结束 ========
+  // 改设置：在 Console 里改 __autoLearnCtl.OPT 再调 __autoLearnCtl.save()，设置会存在页面 localStorage 里，
+  // 油猴自动更新脚本后也不会丢。直接改上面的 OPT 也能生效，但脚本更新后会被新版本覆盖。
+  try { Object.assign(OPT, JSON.parse(localStorage.getItem('autoLearnOpt') || '{}')); } catch (e) { /* ignore */ }
+  if (!Array.isArray(OPT.windows)) OPT.windows = [];
+  if (!Array.isArray(OPT.days)) OPT.days = [];
+  if (!Array.isArray(OPT.gapSeconds) || OPT.gapSeconds.length !== 2) OPT.gapSeconds = [5, 20];
 
   const PENDING = /开始学习|学习中/;
   const TICK_MS = 5000;
@@ -271,6 +279,8 @@
   const timer = setInterval(tick, TICK_MS);
   keepAwake();
   if (OPT.notify && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
-  log('已启动。在 Console 输入 __autoLearnCtl.OPT 可查看/修改设置，__autoLearnCtl.stop() 停止。');
-  window.__autoLearnCtl = { OPT, state, tick, gotoNextCourse, fetchCourses, classId, currentCourseId, stop: () => { clearInterval(timer); delete window.__autoLearnCtl; log('已停止'); } };
+  log('已启动。在 Console 输入 __autoLearnCtl.OPT 可查看/修改设置，__autoLearnCtl.save() 保存，__autoLearnCtl.stop() 停止。');
+  window.__autoLearnCtl = { OPT, state, tick, gotoNextCourse, fetchCourses, classId, currentCourseId,
+    save: () => { localStorage.setItem('autoLearnOpt', JSON.stringify(OPT)); log('设置已保存'); },
+    stop: () => { clearInterval(timer); delete window.__autoLearnCtl; log('已停止'); } };
 })();

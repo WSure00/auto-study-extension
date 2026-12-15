@@ -39,7 +39,7 @@
 
 ### 方式一：下载 zip（推荐）
 
-1. 到 [Releases](https://github.com/WSure00/auto-study-extension/releases) 下载 `auto-learn-extension.zip`（仓库根目录也有一份），解压到一个**不会被删除**的文件夹，例如 `D:\Tools\auto-learn-extension`。
+1. 到 [Releases](https://github.com/WSure00/auto-study-extension/releases) 下载 `auto-learn-extension.zip`（仓库根目录也有一份），解压到一个**不会被删除**的文件夹，例如 `D:\Tools\auto-learn-extension`。zip 里除了扩展文件，还带了更新脚本（`update.bat` / `update.ps1` / `update.sh`）和 `安装说明.txt`。
 2. 打开 Chrome，地址栏输入 `chrome://extensions` 回车（Edge 用 `edge://extensions`）。
 3. 打开右上角的「开发者模式」开关。
 4. 点左上角「加载已解压的扩展程序」，选中解压出来的文件夹（**有 `manifest.json` 的那一层**）。
@@ -57,6 +57,33 @@ git clone https://github.com/WSure00/auto-study-extension.git
 > - Chrome 每次启动可能弹「停用开发者模式扩展程序」的提示，点 × 关掉即可，不影响使用（Edge 没有这个提示）。
 > - 不要在扩展页点「删除」，删除后要重新执行第 4 步。
 > - 换电脑：把解压的文件夹拷过去，按第 2～4 步再装一次。
+
+## 分发与更新
+
+把 `auto-learn-extension.zip` 发给别人，对方解压后按上面的步骤加载就行。
+
+**扩展本身不会自动更新。** Chrome 只给应用商店里装的扩展自动更新，「加载已解压的扩展程序」装的不会，
+而且扩展不能改自己文件夹里的文件。更新靠 zip 里附带的脚本，它从本仓库的 `main` 分支拉最新的包，覆盖扩展文件：
+
+| 系统 | 做法 |
+|---|---|
+| Windows | 双击 `update.bat` |
+| macOS / Linux | 在扩展文件夹里运行 `./update.sh` |
+| 会用 git | `git clone` 后直接加载 `ext/`，更新就是 `git pull` |
+
+脚本只覆盖 5 个扩展文件（`manifest.json`、`content.js`、`popup.html`、`popup.js`、`popup.css`），不动 `update.*` 自己。
+先从 `main` 分支拉，拉不到就改走 Release 附件（`releases/latest/download/…`，需要先发过 Release）；
+下载到的版本不比本地新就不动（不会降级）。国内网络两个都拉不到时脚本会提示，需要代理。
+跑完还要两步：
+
+1. 打开 `chrome://extensions`，找到「课程自动连续学习助手」点「重新加载」；
+2. 刷新课程页（不刷新的话，页面里跑的还是旧插件，会停在那不再工作）。
+
+插件面板打开时会去 GitHub 比一下版本号，有新版会显示「有新版本 x.y.z」和下载链接
+（查不到就不显示，不申请任何额外权限）。这时点「下载 zip」，解压覆盖原文件夹，再做上面两步。
+
+**换成自己的仓库**（fork / 改名）时改这四处，保持一致（`scripts/check.sh` 会校验）：
+`ext/popup.js` 的 `REPO_RAW`、`update.sh` 的 `URL`、`update.ps1` 的 `$Url`、油猴脚本头的 `@updateURL` / `@downloadURL`。
 
 ## 使用
 
@@ -105,8 +132,10 @@ git clone https://github.com/WSure00/auto-study-extension.git
 `userscript/auto-learn.user.js` 是同一套逻辑的单文件版本，装了 [Tampermonkey](https://www.tampermonkey.net/) 就能用，不需要开发者模式。
 
 - 安装：Tampermonkey → 实用工具 → 文件导入，选这个文件；或直接打开[ raw 链接](https://raw.githubusercontent.com/WSure00/auto-study-extension/main/userscript/auto-learn.user.js)点安装。
-- 设置：改文件顶部的 `OPT` 对象（没有弹窗界面）。
-- 状态：浏览器 Console 里看 `[auto-learn]` 日志；输入 `__autoLearnCtl.OPT` 查看 / 修改设置，`__autoLearnCtl.stop()` 停止。
+- **自动更新**：脚本头里配了 `@updateURL` / `@downloadURL`，油猴会按它自己的「检查更新」间隔拉新版。
+- 设置：在 Console 里改 `__autoLearnCtl.OPT`，改完调 `__autoLearnCtl.save()`（存在页面本地存储里，脚本更新不会丢）。
+  也可以改文件顶部的 `OPT`，但脚本更新后会被新版本覆盖。
+- 状态：浏览器 Console 里看 `[auto-learn]` 日志；`__autoLearnCtl.stop()` 停止。
 - 换课依赖页面自带的 jQuery；改了脚本后刷新课程页生效。
 
 扩展版和脚本版**不要同时开**，二选一即可。
@@ -118,18 +147,19 @@ git clone https://github.com/WSure00/auto-study-extension.git
 ├── ext/                        # 扩展源码（加载已解压的扩展程序选这里）
 │   ├── manifest.json           # Manifest V3
 │   ├── content.js              # 内容脚本：主循环（防挂机 / 关弹窗 / 时间计划 / 换课）
-│   ├── popup.html / .css / .js # 插件弹窗：状态 + 设置
+│   ├── popup.html / .css / .js # 插件弹窗：状态 + 设置 + 更新提醒
 ├── userscript/
-│   └── auto-learn.user.js      # 油猴脚本版（可选）
+│   └── auto-learn.user.js      # 油猴脚本版（可选，支持自动更新）
 ├── scripts/
-│   ├── check.sh                # 自检：JS 语法、manifest、脚本头、zip 是否与 ext/ 一致
-│   ├── package.sh              # 打包 ext/ → auto-learn-extension.zip
+│   ├── check.sh                # 自检：JS 语法、manifest、脚本头、zip 与仓库是否一致、更新地址是否一致
+│   ├── package.sh              # 打包：ext/ + 更新脚本 + 安装说明 → auto-learn-extension.zip
 │   └── ship.sh                 # 一键：打包 → 自检 → 提交 → 推送
 ├── .github/workflows/
 │   ├── ci.yml                  # push / PR 时跑 check.sh
 │   └── release.yml             # 推 v* tag 时自动发 Release（附 zip）
-├── 安装说明.txt                 # 给最终用户的纯文本安装说明
-├── auto-learn-extension.zip    # 打包产物（与 ext/ 保持一致，CI 会校验）
+├── update.sh / update.bat / update.ps1   # 更新脚本：Windows 双击 update.bat，macOS / Linux 运行 ./update.sh
+├── 安装说明.txt                 # 给最终用户的纯文本安装说明（随 zip 一起发）
+├── auto-learn-extension.zip    # 打包产物：扩展文件 + 更新脚本 + 安装说明（CI 会校验与仓库一致）
 └── CHANGELOG.md
 ```
 

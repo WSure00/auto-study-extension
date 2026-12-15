@@ -14,7 +14,7 @@ bash scripts/ship.sh "<type>: <中文说明>"
 `ship.sh` 会依次：重新打包 zip → `scripts/check.sh` 自检 → `git add -A` → 提交 → `git push origin HEAD`。
 自检不过就不提交，把问题修好再跑一次。只想本地校验时用 `bash scripts/check.sh`。
 
-- 改了 `ext/` 就必须重新打包（`ship.sh` 自动做），仓库里的 `auto-learn-extension.zip` 要和 `ext/` 一致，CI 会校验。
+- 改了 `ext/`、`update.*`、`安装说明.txt` 都要重新打包（`ship.sh` 自动做），仓库里的 `auto-learn-extension.zip` 要和仓库一致，CI 会校验。
 - 改了行为就同步改 `ext/manifest.json` 的 `version` 和 `CHANGELOG.md`。
 - 提交信息用 `feat:` / `fix:` / `docs:` / `chore:` + 中文说明，一次提交一件事。
 

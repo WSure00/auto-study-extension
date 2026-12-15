@@ -50,20 +50,41 @@ if [ -n "$us" ]; then
   fi
 fi
 
-# 4) zip 与 ext/ 内容一致（比内容不比时间戳）
+# 4) zip 与仓库一致（比内容不比时间戳）：扩展文件对 ext/，附带文件对仓库根目录
 ZIP=auto-learn-extension.zip
+EXTRA=(update.sh update.bat update.ps1 安装说明.txt)
 if [ -f "$ZIP" ]; then
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
-  unzip -q "$ZIP" -d "$tmp"
-  if diff -r -q ext "$tmp" >/dev/null; then
-    ok "$ZIP 与 ext/ 一致"
-  else
-    err "$ZIP 与 ext/ 不一致，请运行 bash scripts/package.sh"
-    diff -r -q ext "$tmp" || true
+  unzip -q "$ZIP" -d "$tmp/zip"
+  ok=1
+  mkdir "$tmp/extra"
+  for f in "${EXTRA[@]}"; do
+    if [ -f "$tmp/zip/$f" ]; then mv "$tmp/zip/$f" "$tmp/extra/$f"; else err "$ZIP 里缺少 $f，请运行 bash scripts/package.sh"; ok=0; fi
+  done
+  if ! diff -r -q ext "$tmp/zip" >/dev/null; then
+    err "$ZIP 里的扩展文件与 ext/ 不一致，请运行 bash scripts/package.sh"
+    diff -r -q ext "$tmp/zip" || true
+    ok=0
   fi
+  for f in "${EXTRA[@]}"; do
+    if [ -f "$tmp/extra/$f" ] && ! cmp -s "$f" "$tmp/extra/$f"; then err "$ZIP 里的 $f 与仓库里的不一致，请运行 bash scripts/package.sh"; ok=0; fi
+  done
+  [ "$ok" -eq 1 ] && ok "$ZIP 与仓库一致"
 else
   err "缺少 $ZIP，请运行 bash scripts/package.sh"
+fi
+
+# 5) 更新地址一致：popup.js / update.ps1 / 油猴脚本头里应该是同一个仓库
+slug=$(grep -oE 'githubusercontent\.com/[^/]+/[^/]+' update.sh | head -n 1 | sed 's#githubusercontent\.com/##')
+if [ -n "$slug" ]; then
+  miss=""
+  for f in ext/popup.js update.ps1 userscript/auto-learn.user.js; do
+    grep -q "$slug" "$f" || miss="$miss $f"
+  done
+  if [ -n "$miss" ]; then err "更新地址不一致：$miss 里不是 $slug"; else ok "更新地址一致（$slug）"; fi
+else
+  err "update.sh 里没找到 GitHub 更新地址"
 fi
 
 if [ "$fail" -ne 0 ]; then echo "自检未通过" >&2; exit 1; fi

@@ -81,3 +81,40 @@ $('save').onclick = () => { const o = collect(); if (o.windows && /:/.test(o.win
 $('reset').onclick = () => { save(Object.assign({}, DEFAULTS), '已恢复默认'); fill(Object.assign({}, DEFAULTS)); };
 refresh();
 setInterval(refresh, 2000);
+
+// ---------- 更新检查：打开面板时去 GitHub 看一眼版本号（不申请任何新权限；查不到就不显示） ----------
+const REPO_RAW = 'https://raw.githubusercontent.com/WSure00/auto-study-extension/main';
+const MIRROR_RAW = 'https://cdn.jsdelivr.net/gh/WSure00/auto-study-extension@main'; // raw 拉不到时用（只用来读版本号）
+const ZIP_URL = REPO_RAW + '/auto-learn-extension.zip';
+function cmpVersion(a, b) {
+  const pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d > 0 ? 1 : -1;
+  }
+  return 0;
+}
+async function checkUpdate(bases) {
+  const local = chrome.runtime.getManifest().version;
+  const el = $('update');
+  el.className = 'update';
+  el.textContent = '版本 ' + local;
+  for (const base of bases || [REPO_RAW, MIRROR_RAW]) {
+    try {
+      const r = await fetch(base + '/ext/manifest.json', { cache: 'no-store' });
+      if (!r.ok) continue;
+      const remote = String((await r.json()).version || '');
+      if (cmpVersion(remote, local) <= 0) { el.textContent = '版本 ' + local + '（已是最新）'; return; }
+      // 远端内容一律当纯文本处理，不拼 HTML
+      el.textContent = '有新版本 ' + remote + '（当前 ' + local + '）。';
+      const a = document.createElement('a');
+      a.href = ZIP_URL; a.target = '_blank'; a.textContent = '下载 zip';
+      el.appendChild(a);
+      el.appendChild(document.createTextNode('，解压覆盖本文件夹（或运行文件夹里的 update 脚本），然后到 chrome://extensions 点「重新加载」，再刷新课程页。'));
+      el.className = 'update new';
+      return;
+    } catch (e) { /* 换下一个来源 */ }
+  }
+  // 都查不到：保持只显示本地版本
+}
+checkUpdate();
