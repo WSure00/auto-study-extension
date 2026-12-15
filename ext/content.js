@@ -29,8 +29,27 @@
     ticks: 0, lastMouse: 0, continuous: 0, breakUntil: 0, pausedAt: 0,
     doneSince: 0, jumping: false, humanNotified: '', notPending: 0,
     conflictNotified: false, nextTryAt: 0,
+    allDone: false, jumpAt: 0, stuckUntil: 0, playError: '',
+    classTotal: 0, classPending: -1, classStatsFor: '', classStatsAt: 0, classStatsFailAt: 0, classStatsBusy: false,
     phase: 'idle', reason: '', logs: [],
   };
+
+  // 把面板存进来的设置收拾干净：数值给下限，避免 0 / 负数 / 反序把插件弄成永久暂停
+  function sanitize(o) {
+    const r = Object.assign({}, DEFAULTS, o || {});
+    const num = (v, def, min) => { const n = parseFloat(v); return isFinite(n) && n >= min ? n : def; };
+    r.days = Array.isArray(r.days) ? r.days.map(Number).filter((d) => d >= 1 && d <= 7) : DEFAULTS.days;
+    r.windows = typeof r.windows === 'string' ? r.windows : DEFAULTS.windows;
+    r.maxHoursPerDay = num(r.maxHoursPerDay, DEFAULTS.maxHoursPerDay, 0.5);
+    r.breakEveryMin = num(r.breakEveryMin, DEFAULTS.breakEveryMin, 0);
+    r.breakMin = num(r.breakMin, DEFAULTS.breakMin, 1);
+    r.mouseEveryMin = num(r.mouseEveryMin, DEFAULTS.mouseEveryMin, 1);
+    const g0 = num(Array.isArray(r.gapSeconds) ? r.gapSeconds[0] : NaN, DEFAULTS.gapSeconds[0], 0);
+    const g1 = num(Array.isArray(r.gapSeconds) ? r.gapSeconds[1] : NaN, DEFAULTS.gapSeconds[1], 0);
+    r.gapSeconds = [g0, Math.max(g0, g1)];
+    r.enabled = !!r.enabled; r.autoNextCourse = !!r.autoNextCourse; r.keepAwake = !!r.keepAwake; r.notify = !!r.notify;
+    return r;
+  }
 
   const $ = (sel) => document.querySelector(sel);
   const video = () => $('video');
@@ -61,12 +80,16 @@
   function publish() {
     try {
       const v = video();
-      const focused = Array.from(document.querySelectorAll('dl.chapter-list-box')).find((d) => d.className.indexOf('focus') > -1);
+      const list = sections();
+      const focused = list.find((s) => s.focus);
       chrome.storage.local.set({
         status: {
-          phase: st.phase, reason: st.reason, course: currentCourseId(), section: (focused ? focused.innerText.replace(/\s+/g, ' ').slice(0, 60) : ''),
+          phase: st.phase, reason: st.reason, course: currentCourseId(), section: (focused ? focused.text.slice(0, 60) : ''),
           videoTime: v ? Math.floor(v.currentTime) + '/' + Math.floor(v.duration || 0) + ' 秒' : '',
+          secTotal: list.length, secPending: list.filter(isPending).length,       // 本课程小节进度
+          classTotal: st.classTotal, classPending: st.classPending,                // 培训班还剩几门
           todayMinutes: Math.floor(today().seconds / 60), updated: Date.now(), logs: st.logs.slice(-15), enabled: opt.enabled,
+          notifyPerm: ('Notification' in window) ? Notification.permission : 'unsupported',
         },
       });
     } catch (e) { /* ignore */ }
@@ -151,7 +174,16 @@
     if (el) el.click();
   }
   const pause = () => { const v = video(); if (v && !v.paused) v.pause(); };
-  const resume = () => { const v = video(); if (v && v.paused && !v.ended) v.play().catch(() => {}); };
+  const resume = () => {
+    const v = video();
+    if (!v || !v.paused || v.ended) return;
+    v.play().catch((e) => {                        // 失败原因写进状态，面板直接告诉人该怎么办
+      st.playError = (e && e.name === 'NotAllowedError')
+        ? '浏览器拦截了自动播放，请点一下视频的播放按钮'
+        : '视频没能自动播放（' + ((e && e.name) || '未知原因') + '），请点一下播放按钮';
+      log('播放失败：' + st.playError);
+    });
+  };
 
   // ---------- 换课：读取培训班课程列表（用页面自己的登录凭证） ----------
   function authHeaders() {
@@ -173,22 +205,58 @@
       return (j && j.items) || null; // 没有 items（登录过期等）按失败处理，别误报「全部完成」
     } catch (e) { return null; }
   }
+  // 培训班进度：进课程页 / 换课后拉一次列表给面板显示「还剩几门」；失败 5 分钟后再试，不每 5 秒打接口
+  async function refreshClassStats(force) {
+    const cur = currentCourseId();
+    if (st.classStatsBusy || !cur || !classId()) return;
+    const now = Date.now();
+    if (!force && st.classStatsFor === cur && now - st.classStatsAt < 10 * 60000) return;
+    if (!force && st.classStatsFailAt && now - st.classStatsFailAt < 5 * 60000) return;
+    st.classStatsBusy = true;
+    try {
+      const list = await fetchCourses();
+      if (list === null) { st.classStatsFailAt = Date.now(); return; }
+      st.classStatsFailAt = 0; st.classStatsFor = cur; st.classStatsAt = Date.now();
+      st.classTotal = list.length;
+      st.classPending = list.filter((c) => c.courseFinishStatus !== 1).length;
+    } finally { st.classStatsBusy = false; }
+  }
   async function gotoNextCourse(currentId) {
     const cls = classId(); // 培训班编号：跳下一门课时地址栏要用（没有它 fetchCourses 会返回空列表）
     const list = await fetchCourses();
     if (list === null) { st.jumping = false; st.nextTryAt = Date.now() + 60000; log('读取课程列表失败，1 分钟后重试'); return false; }
+    st.classStatsFailAt = 0; st.classStatsFor = currentId; st.classStatsAt = Date.now();
+    st.classTotal = list.length;
+    st.classPending = list.filter((c) => c.courseFinishStatus !== 1).length;
     const next = list.find((c) => c.courseFinishStatus !== 1 && c.courseId !== currentId);
-    if (!next) { notify('全部完成', '培训班里的课程都学完了。'); log('没有待学的课程了'); st.jumping = false; return false; }
+    if (!next) {
+      // 列表里还有未完成的课（多半是当前这门，平台状态还没刷新）：别误报「全部完成」，5 分钟后再看
+      if (list.some((c) => c.courseFinishStatus !== 1)) {
+        st.jumping = false; st.nextTryAt = Date.now() + 5 * 60000;
+        log('课程列表里还有未完成的课，5 分钟后再试');
+        return false;
+      }
+      if (!st.allDone) {                           // 只提示一次，之后不再查列表、不再打接口
+        st.allDone = true;
+        st.phase = 'all_done'; st.reason = '培训班里的课程都学完了';
+        notify('全部完成', '培训班里的课程都学完了。');
+        log('没有待学的课程了');
+      }
+      st.jumping = false;
+      return false;
+    }
     const gap = opt.gapSeconds[0] + Math.random() * (opt.gapSeconds[1] - opt.gapSeconds[0]);
     log('下一门课 ' + Math.round(gap) + ' 秒后打开');
     await new Promise((r) => setTimeout(r, gap * 1000));
     pause();
+    st.jumpAt = Date.now(); // 兜底：改了地址后页面没跳转，30 秒后复位，别让主循环一直卡着
     location.hash = '#/study/course/detail/11&' + next.courseId + '/5/0/' + cls;
     return true;
   }
   window.addEventListener('hashchange', () => {
     st.doneSince = 0; st.jumping = false; st.notPending = 0; st.humanNotified = '';
     st.conflictNotified = false; st.nextTryAt = 0;
+    st.allDone = false; st.jumpAt = 0; st.stuckUntil = 0; st.classStatsFor = '';
     if (onCoursePage()) log('已切换到课程 ' + (currentCourseId().slice(0, 8) || '…'));
   });
 
@@ -197,6 +265,12 @@
     if (!opt.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
     try { new Notification(title, { body }); } catch (e) { /* ignore */ }
   }
+  // 通知权限要用户手势：启动时申请会被浏览器忽略，所以在页面上点一下鼠标时再申请一次
+  function askNotify() {
+    if (!opt.notify || !('Notification' in window) || Notification.permission !== 'default') return;
+    try { const p = Notification.requestPermission(); if (p && p.then) p.then(() => publish()).catch(() => {}); } catch (e) { /* ignore */ }
+  }
+  document.addEventListener('click', askNotify, true);
 
   // ---------- 尽量阻止息屏（需要标签页保持可见） ----------
   async function keepAwake() {
@@ -219,8 +293,18 @@
       return;
     }
     if (!onCoursePage()) return; // 非课程页面不发布状态，避免覆盖课程页的状态
-    if (!opt.enabled) { pause(); st.phase = 'disabled'; st.reason = '已在插件里暂停'; publish(); return; }
-    if (st.jumping) { publish(); return; }
+    refreshClassStats(false);    // 培训班还剩几门：进课程页 / 换课后拉一次，不阻塞主循环
+    if (!opt.enabled) { pause(); st.phase = 'disabled'; st.reason = '已在插件里暂停，点「开始」继续'; publish(); return; }
+    if (st.jumping) {
+      if (st.jumpAt && Date.now() - st.jumpAt > 30000) {   // 改了地址但页面没跳转：别一直卡着
+        st.jumping = false; st.jumpAt = 0;
+        st.stuckUntil = Date.now() + 10 * 60000; st.nextTryAt = st.stuckUntil;   // 10 分钟后再试，期间面板一直显示这条提示
+        st.phase = 'stuck'; st.reason = '打开下一门课后页面没有跳转，请刷新课程页';
+        log('换课超时：页面没有跳转，已停止换课，请刷新页面');
+        notify('需要你处理', '打开下一门课后页面没有跳转，请刷新课程页。');
+      }
+      publish(); return;
+    }
     handleAlerts();
     moveMouse();
     const reason = pauseReason();
@@ -242,22 +326,30 @@
     const pendingMedia = pending.filter(isMedia);
     const focused = list.find((s) => s.focus) || {};
     if (!pending.length) {                       // 本课程全部学完
-      st.phase = 'course_done'; st.reason = '本课程已学完';
+      if (st.allDone) { st.phase = 'all_done'; st.reason = '培训班里的课程都学完了'; publish(); return; }
+      if (st.stuckUntil && Date.now() < st.stuckUntil) { st.phase = 'stuck'; st.reason = '打开下一门课后页面没有跳转，请刷新课程页'; publish(); return; }
+      st.phase = 'course_done';
+      st.reason = opt.autoNextCourse ? '本课程已学完' : '本课程已学完（未开启自动换课），请手动打开下一门';
       if (!st.doneSince) st.doneSince = Date.now();
-      else if (Date.now() - st.doneSince > 8000 && opt.autoNextCourse && classId() && Date.now() >= st.nextTryAt) {
-        st.jumping = true;
-        pause();
-        notify('课程完成', '已学完一门课，正在打开下一门');
-        log('课程完成，准备打开下一门');
-        gotoNextCourse(currentCourseId()).then((ok) => { if (!ok) st.jumping = false; })
-          .catch((e) => { st.jumping = false; log('打开下一门课失败：' + (e && e.message ? e.message : e)); });
+      else if (Date.now() - st.doneSince > 8000 && opt.autoNextCourse && !st.allDone && Date.now() >= st.nextTryAt) {
+        const cur = currentCourseId();
+        if (!cur || !classId()) {                // 识别不到课程 / 培训班编号：别乱跳，直接告诉人怎么办
+          st.reason = '本课程已学完，但识别不到课程或培训班编号，未自动换课，请手动打开下一门';
+          if (st.humanNotified !== 'noid') { st.humanNotified = 'noid'; log(st.reason); notify('需要你处理', st.reason); }
+        } else {
+          st.jumping = true; st.jumpAt = Date.now();
+          pause();
+          log('课程完成，准备打开下一门');          // 换课不再发通知：只有需要人动手时才打扰
+          gotoNextCourse(cur).then((ok) => { if (!ok) st.jumping = false; })
+            .catch((e) => { st.jumping = false; log('打开下一门课失败：' + (e && e.message ? e.message : e)); });
+        }
       }
       publish();
       return;
     }
     st.doneSince = 0;
     if (!pendingMedia.length) {                  // 只剩文档/试题等非视频小节
-      st.phase = 'needs_human'; st.reason = '剩下的小节不是视频，需要手动完成';
+      st.phase = 'needs_human'; st.reason = '请在页面上手动完成剩下的文档 / 试题小节';
       if (st.humanNotified !== 'novideo') { st.humanNotified = 'novideo'; notify('需要人工处理', '剩下 ' + pending.length + ' 个小节不是视频（文档/试题等），请在页面上手动完成。'); log(st.reason); }
       pause();
       publish();
@@ -283,7 +375,8 @@
       return;
     }
     resume();
-    if (v.paused) { st.continuous = 0; st.phase = 'paused'; st.reason = '视频未在播放，正在重试'; publish(); return; }
+    if (v.paused) { st.continuous = 0; st.phase = 'paused'; st.reason = st.playError || '视频没有在播放，请点一下视频的播放按钮'; publish(); return; }
+    st.playError = '';
     st.phase = 'studying'; st.reason = '';
     st.continuous += TICK_MS / 1000;
     addSeconds(TICK_MS / 1000);
@@ -298,21 +391,21 @@
 
   // ---------- 启动 ----------
   chrome.storage.local.get({ options: DEFAULTS }, (o) => {
-    opt = Object.assign({}, DEFAULTS, o.options || {});
-    opt.days = Array.isArray(opt.days) ? opt.days : DEFAULTS.days;
+    opt = sanitize(o.options);
     setInterval(tick, TICK_MS);
     tick();
     keepAwake();
-    if (opt.notify && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+    askNotify();
     log('已启动（' + (opt.enabled ? '运行中' : '已暂停') + '）');
   });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !changes.options) return;
-    opt = Object.assign({}, DEFAULTS, changes.options.newValue || {});
-    opt.days = Array.isArray(opt.days) ? opt.days : DEFAULTS.days;
+    opt = sanitize(changes.options.newValue);
     log('设置已更新（' + (opt.enabled ? '运行中' : '已暂停') + '）');
     st.pausedAt = 0;
     setTimeout(tick, 500); // 立即按新设置动作，弹窗状态尽快刷新
   });
-  window.__autoLearnExt = { opt, st, tick, fetchCourses, gotoNextCourse, classId, currentCourseId, DEFAULTS };
+  window.__autoLearnExt = {
+    get opt() { return opt; }, st, tick, sections, fetchCourses, refreshClassStats, gotoNextCourse, classId, currentCourseId, DEFAULTS,
+  };
 })();
