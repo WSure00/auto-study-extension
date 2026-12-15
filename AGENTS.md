@@ -1,6 +1,6 @@
 # AGENTS.md —— 本仓库的工作约定
 
-课程自动连续学习助手：Chrome/Edge 扩展（`ext/`）+ 油猴脚本版（`userscript/`），面向 `mooc.ctt.cn`。
+课程自动连续学习助手：Chrome/Edge 扩展（`ext/`），面向 `mooc.ctt.cn`。油猴脚本版（`userscript/`）已停止维护，只留作存档。
 项目原则：**真实播放、单会话**——不倍速、不多开、不伪造进度。任何改动都不能破坏这条。
 
 ## 收尾流程（硬性）
@@ -43,11 +43,13 @@ bash scripts/ship.sh "<type>: <中文说明>"
 - 不要手动 `git tag` / `git push --tags`（发版由 `ship.sh` 统一做，手动打容易和 manifest 版本对不上）。
 - 不要删除或移动已推送的 tag、不要重发已发布的版本号；要重发就把 `version` 往上涨。
 - 不要为了「让某个版本重新出现」而改写历史。
+- 不要改 `userscript/`（油猴脚本版已停止维护，见「改动时注意」）；也不要因为扩展版改了行为去同步它。
 
 ## 改动时注意
 
-- `ext/content.js` 和 `userscript/auto-learn.user.js` 是两套独立实现，逻辑要同步改；
-  脚本版靠页面自带 jQuery 换课，扩展版用 `fetch` + 页面 localStorage 里的 token。
+- **只维护扩展版**：行为改动只改 `ext/`（`content.js` / `popup.*` / `manifest.json`）。
+- 油猴脚本版（`userscript/auto-learn.user.js`）**已停止维护**：不再同步扩展版的修复，不改它、不删它，
+  留在仓库里仅作存档；扩展版用 `fetch` + 页面 localStorage 里的 token 换课。
 - 平台页面结构变了（`dl.chapter-list-box`、`.page-alert` 等选择器）时，先确认再改选择器。
 - 仓库没有测试环境，只能做静态自检（语法 / manifest / zip 一致性）；涉及页面行为的改动要在
   `mooc.ctt.cn` 真实课程页上验证（方法见下），验证不了就在提交说明里写清楚。

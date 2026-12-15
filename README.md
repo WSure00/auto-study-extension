@@ -10,7 +10,7 @@
 | 适用浏览器 | Chrome / Edge（开发者模式加载） |
 | 适用站点 | `https://mooc.ctt.cn/*` |
 | 权限 | `storage`（保存设置与状态）+ 站点访问权限 |
-| 附带 | 油猴脚本版（`userscript/`，功能相同、无弹窗界面） |
+| 附带 | 油猴脚本版（`userscript/`）**已停止维护**，仅作存档，不再更新 |
 
 ## 功能
 
@@ -100,7 +100,10 @@ git clone https://github.com/WSure00/auto-study-extension.git
 | 已暂停 | 你在插件里点了暂停 |
 | 未打开课程页面 | 当前标签页不是课程页，或插件 30 秒内没有活动 |
 
-## 油猴脚本版（可选）
+## 油猴脚本版（已停止维护）
+
+> **已停止维护。** 从 v1.1.0 之后不再更新：扩展版的新修复不会同步到脚本版，脚本版只留在仓库里作存档。
+> 新用户请直接用扩展版；已经在用脚本版的人可以继续用，但遇到问题不再修。
 
 `userscript/auto-learn.user.js` 是同一套逻辑的单文件版本，装了 [Tampermonkey](https://www.tampermonkey.net/) 就能用，不需要开发者模式。
 
@@ -120,7 +123,7 @@ git clone https://github.com/WSure00/auto-study-extension.git
 │   ├── content.js              # 内容脚本：主循环（防挂机 / 关弹窗 / 时间计划 / 换课）
 │   ├── popup.html / .css / .js # 插件弹窗：状态 + 设置
 ├── userscript/
-│   └── auto-learn.user.js      # 油猴脚本版（可选）
+│   └── auto-learn.user.js      # 油猴脚本版（已停止维护，仅存档）
 ├── scripts/
 │   ├── check.sh                # 自检：JS 语法、manifest、脚本头、zip 是否与 ext/ 一致
 │   ├── package.sh              # 打包 ext/ → auto-learn-extension.zip
@@ -157,7 +160,7 @@ bash scripts/ship.sh "fix: 修复 xxx"   # 打包 + 自检 + 提交 + 推送（�
 - **状态是「需要人工处理」**：这门课剩下的小节是文档或试题，需要你手动完成后插件才会继续。
 - **提示「课程被顶掉」**：你在其它窗口 / 设备也打开了课程，平台把本页跳到了「您已打开新的课程详情页」的错误页。
   只保留这一个学习页面，然后点页面上的「继续学习」。插件不会替你点，否则会和对方来回抢。
-- **为什么没有上架 Chrome 应用商店**：没有上架，只能用开发者模式加载；不想用开发者模式就用油猴脚本版。
+- **为什么没有上架 Chrome 应用商店**：没有上架，只能用开发者模式加载（油猴脚本版已停止维护，不再作为替代方案）。
 
 ## 免责声明
 

@@ -21,7 +21,7 @@ labels: bug
 
 - 版本：`ext/manifest.json` 里的 version（）
 - 浏览器：Chrome / Edge，版本
-- 使用的是：扩展版 / 油猴脚本版
+- 使用的是：扩展版（`ext/`；油猴脚本版已停止维护）
 - 课程页面地址（可脱敏）：
 
 ## 补充
