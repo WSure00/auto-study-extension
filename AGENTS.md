@@ -15,6 +15,7 @@ bash scripts/ship.sh "<type>: <中文说明>"
 自检不过就不提交，把问题修好再跑一次。只想本地校验时用 `bash scripts/check.sh`。
 
 - 改了 `ext/`、`update.*`、`安装说明.txt` 都要重新打包（`ship.sh` 自动做），仓库里的 `auto-learn-extension.zip` 要和仓库一致，CI 会校验。
+- GitHub 的 raw 链接有约 5 分钟缓存：推送后立刻验证 `update.sh` 拉到的可能还是旧包，等 5 分钟再验。
 - 改了行为就同步改 `ext/manifest.json` 的 `version` 和 `CHANGELOG.md`。
 - 提交信息用 `feat:` / `fix:` / `docs:` / `chore:` + 中文说明，一次提交一件事。
 

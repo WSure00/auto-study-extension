@@ -74,6 +74,7 @@ git clone https://github.com/WSure00/auto-study-extension.git
 脚本只覆盖 5 个扩展文件（`manifest.json`、`content.js`、`popup.html`、`popup.js`、`popup.css`），不动 `update.*` 自己。
 先从 `main` 分支拉，拉不到就改走 Release 附件（`releases/latest/download/…`，需要先发过 Release）；
 下载到的版本不比本地新就不动（不会降级）。国内网络两个都拉不到时脚本会提示，需要代理。
+GitHub 的 raw 链接有约 5 分钟缓存：你刚推送后立刻运行更新脚本，可能还拉到旧版（脚本会提示「不比本地新，跳过」），等 5 分钟再试。
 跑完还要两步：
 
 1. 打开 `chrome://extensions`，找到「课程自动连续学习助手」点「重新加载」；
