@@ -124,7 +124,7 @@ git clone https://github.com/WSure00/auto-study-extension.git
 ├── scripts/
 │   ├── check.sh                # 自检：JS 语法、manifest、脚本头、zip 是否与 ext/ 一致
 │   ├── package.sh              # 打包 ext/ → auto-learn-extension.zip
-│   └── ship.sh                 # 一键：打包 → 自检 → 提交 → 推送
+│   └── ship.sh                 # 一键：打包 → 自检 → 提交 → 推送（版本号变了自动打 tag 发 Release）
 ├── .github/workflows/
 │   ├── ci.yml                  # push / PR 时跑 check.sh
 │   └── release.yml             # 推 v* tag 时自动发 Release（附 zip）
@@ -138,18 +138,17 @@ git clone https://github.com/WSure00/auto-study-extension.git
 ```bash
 bash scripts/check.sh      # 自检（需要 node、unzip、diff）
 bash scripts/package.sh    # 重新打包 zip
-bash scripts/ship.sh "fix: 修复 xxx"   # 打包 + 自检 + 提交 + 推送
+bash scripts/ship.sh "fix: 修复 xxx"   # 打包 + 自检 + 提交 + 推送（版本号变了自动发 Release）
 ```
 
 - 改了 `ext/` 之后**必须**重新打包，让仓库里的 zip 与源码一致（`ship.sh` 会自动做）。
 - 改了行为就改 `ext/manifest.json` 里的 `version`（`x.y.z`）。
-- 发布：在 `main` 上打 tag 推送，GitHub Actions 会自动创建 Release 并附上 zip。
+- 发布：不用手动打 tag。改完 `manifest.json` 的 `version`（并写好 `CHANGELOG.md` 的 `## v<version>` 条目）
+  后跑 `ship.sh`，它会自动打 `v<version>` tag 并推送，GitHub Actions 自检（tag 版本必须等于 manifest
+  的 `version`）、打包、创建 Release 并附上 `auto-learn-extension.zip`，大家直接从 Releases 页下载。
 
-  ```bash
-  git tag v1.0.0 && git push origin v1.0.0
-  ```
-
-  tag 里的版本号必须和 `manifest.json` 的 `version` 一致，否则发布会失败。
+  - 版本号没变就不发版；已经发布过的版本号不会重复发，要重发就把 `version` 往上涨。
+  - 本次只想提交不想发版：`SHIP_NO_RELEASE=1 bash scripts/ship.sh "..."`。
 
 ## 常见问题
 

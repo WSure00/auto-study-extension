@@ -11,12 +11,28 @@
 bash scripts/ship.sh "<type>: <中文说明>"
 ```
 
-`ship.sh` 会依次：重新打包 zip → `scripts/check.sh` 自检 → `git add -A` → 提交 → `git push origin HEAD`。
+`ship.sh` 会依次：重新打包 zip → `scripts/check.sh` 自检 → `git add -A` → 提交 → `git push origin HEAD`
+→ **版本号变了就自动打 `v<version>` tag 并推送**。
 自检不过就不提交，把问题修好再跑一次。只想本地校验时用 `bash scripts/check.sh`。
 
 - 改了 `ext/` 就必须重新打包（`ship.sh` 自动做），仓库里的 `auto-learn-extension.zip` 要和 `ext/` 一致，CI 会校验。
 - 改了行为就同步改 `ext/manifest.json` 的 `version` 和 `CHANGELOG.md`。
 - 提交信息用 `feat:` / `fix:` / `docs:` / `chore:` + 中文说明，一次提交一件事。
+
+## 发版（自动）
+
+**发版不需要手动打 tag，也不需要另外问本人**：改完行为、升了 `ext/manifest.json` 的 `version`
+并写好 `CHANGELOG.md` 的 `## v<version>` 条目，跑完 `ship.sh` 就算发版了。
+
+`ship.sh` 的发版逻辑：
+
+- 版本号相对线上 `origin/main` **变了** → 打 `v<version>` tag 并推送 → `.github/workflows/release.yml`
+  自动跑 `check.sh --expect-version`（tag 必须等于 manifest 版本）、重新打包、创建 Release 并附上
+  `auto-learn-extension.zip`，大家可以直接下载。
+- 版本号没变 → 不发版；该版本已经发布过 → 跳过，不覆盖已有 tag。
+- 本次不想发版：`SHIP_NO_RELEASE=1 bash scripts/ship.sh "..."`。
+- 发版后顺手确认一下：`gh release view v<version> --json url,assets`（或 `gh run list --limit 1`），
+  把 Release 页面链接和 zip 直链告诉本人。
 
 ## 不要做的事
 
@@ -24,8 +40,9 @@ bash scripts/ship.sh "<type>: <中文说明>"
 - 不要把 `auto-learn-extension.zip` 从仓库里删掉或加进 `.gitignore`——它是用户直接下载的产物。
 - 不要为了让「看起来能跑」而加入倍速、多开、伪造进度之类的逻辑。
 - 不要 `--force` 推送 `main`，不要改写已推送的历史。
-- 不要在没被要求时打 tag 发 Release；发版是 `git tag vX.Y.Z && git push origin vX.Y.Z`，
-  tag 版本必须等于 `manifest.json` 的 `version`，GitHub Actions 会自动创建 Release。
+- 不要手动 `git tag` / `git push --tags`（发版由 `ship.sh` 统一做，手动打容易和 manifest 版本对不上）。
+- 不要删除或移动已推送的 tag、不要重发已发布的版本号；要重发就把 `version` 往上涨。
+- 不要为了「让某个版本重新出现」而改写历史。
 
 ## 改动时注意
 
