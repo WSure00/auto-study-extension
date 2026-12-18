@@ -60,14 +60,23 @@ bash scripts/ship.sh "<type>: <中文说明>"
 
 1. 复制 profile 到 `/tmp/mooc-test-profile`（只拷 `Local State` 和 `Profile 1/` 下的 `Cookies*`、`Preferences`、
    `Local Storage` 等，跳过缓存），然后 `DISPLAY=:0 google-chrome --user-data-dir=/tmp/mooc-test-profile
-   --profile-directory="Profile 1" --remote-debugging-port=9333 --enable-unsafe-extension-debugging`。
+   --profile-directory="Profile 1" --remote-debugging-port=9444 --enable-unsafe-extension-debugging`。
+   **不要用 9333**：本机 `/home/mi/ssd_1t/tools/gym` 的守护进程默认连 9333 续健身房 Cookie，
+   测试 Chrome 占了它会被对方直接导航走（反过来也会害得对方续期失败）。
+   副本里会继承真实 profile 装的旧版扩展（`UnpackedExtensions/…`），两个内容脚本会同时跑；
+   要么在副本的 `Preferences` 里删掉那条扩展记录，要么评估时按 `chrome.runtime.id` 选对上下文。
 2. Chrome 137+ 的 `--load-extension` 已失效：用 CDP `Extensions.loadUnpacked({path: "ext"})` 加载；
    改了代码后在 `chrome://extensions` 里 `chrome.developerPrivate.reload(<扩展 id>)` 重载，再刷新课程页。
 3. 内容脚本在隔离世界里，`page.evaluate` 看不到 `window.__autoLearnExt`：用 CDP `Runtime.evaluate` +
    内容脚本的 `contextId`（`auxData.isDefault === false` 且 `typeof __autoLearnExt === "object"`）。
 4. 要验的链路：视频自然播完 → 小节文字变化 → 切下一节；课程学完 → 跳下一门（改 DOM 文字把
    「学习中 / 开始学习」去掉即可模拟，不必真等一小时）；暂停 / 时间段 / 每日上限 / 休息；
-   被顶掉（开第二个标签页打开同一门课）；短地址 `#/study/course/detail/<课程>` 和长地址两种入口。
-5. 测完关掉测试 Chrome，删掉 `/tmp/mooc-test-profile`（里面有登录态）。
-6. 平台页脚写着「禁止刷课」：插件是原速真实播放、不伪造进度，但确实替人做了防挂机的鼠标移动。
+   被顶掉（开第二个标签页打开同一门课）；短地址 `#/study/course/detail/<课程>` 和长地址两种入口；
+   专题链路（`…/10&课程/6/必修/专题`）：`__autoLearnExt.planNext()` 返回的地址对不对、去不去重、够不够目标学时。
+5. **锁屏 / 窗口被遮住时视频不会加载**（页面 `document.hidden` 为真，播放器拿到分片也不解码）。
+   无人值守跑真实播放时，要么让屏幕别锁、窗口保持可见，要么启动 Chrome 时加
+   `--disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling
+   --disable-features=CalculateNativeWinOcclusion`（只影响那一个 Chrome 实例）。
+6. 测完关掉测试 Chrome，删掉 `/tmp/mooc-test-profile`（里面有登录态）。
+7. 平台页脚写着「禁止刷课」：插件是原速真实播放、不伪造进度，但确实替人做了防挂机的鼠标移动。
    实测时不要为了省时间加倍速或改进度。

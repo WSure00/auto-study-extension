@@ -14,6 +14,8 @@
   <section class="card status">
     <div class="row"><span class="k">本课程进度</span><span class="v" id="course">—</span></div>
     <div class="row"><span class="k">培训班剩余</span><span class="v" id="klass">—</span></div>
+    <div class="row"><span class="k">网络自学</span><span class="v" id="self">—</span></div>
+    <div class="row"><span class="k">当前专题</span><span class="v" id="subject">—</span></div>
     <div class="row"><span class="k">当前小节</span><span class="v" id="section">—</span></div>
     <div class="row"><span class="k">视频进度</span><span class="v" id="videoTime">—</span></div>
     <div class="row"><span class="k">今日已学</span><span class="v" id="today">—</span><span class="note">估算，仅供参考</span></div>
@@ -44,9 +46,17 @@
     <div class="field"><span>换课前随机停留（秒）</span>
       <span class="pair"><input id="gapMin" type="number" min="0" step="1"> ~ <input id="gapMax" type="number" min="1" step="1"></span>
     </div>
-    <label class="check"><input id="autoNext" type="checkbox"> 一门课学完后自动打开培训班里的下一门</label>
+    <label class="check"><input id="autoNext" type="checkbox"> 一门课学完后自动打开下一门（培训班 → 专题）</label>
     <label class="check"><input id="keepAwake" type="checkbox"> 学习时尽量保持屏幕常亮（不要最小化标签页）</label>
     <label class="check"><input id="notify" type="checkbox"> 浏览器通知（换课、被顶掉、需要人工处理）</label>
+  </section>
+
+  <section class="card">
+    <h2>专题学习（网络自学）</h2>
+    <label class="check"><input id="studySubjects" type="checkbox"> 培训班学完后，继续学「网络自学」专题里的课</label>
+    <label class="field"><span>网络自学目标学时</span><input id="subjectTarget" type="number" min="0" step="1"></label>
+    <label class="check"><input id="subjectElective" type="checkbox"> 专题里的选修课也学（关掉只学必修）</label>
+    <div class="tip">目标学时不含培训班（结业后班里的学时会转走）。已学完的课、已学完的专题不会重复刷；一个专题学完再学下一个。目标填 0 = 不限，一直学下去。</div>
   </section>
 
   <section class="card">

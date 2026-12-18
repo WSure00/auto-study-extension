@@ -2,6 +2,7 @@
 const DEFAULTS = {
   enabled: true, windows: '08:30-12:00, 13:30-18:00', days: [1, 2, 3, 4, 5], maxHoursPerDay: 8,
   breakEveryMin: 50, breakMin: 10, mouseEveryMin: 5, gapSeconds: [5, 20], autoNextCourse: true, keepAwake: true, notify: true,
+  studySubjects: true, subjectTargetHours: 50, subjectElective: true,
 };
 const DAY_NAMES = ['一', '二', '三', '四', '五', '六', '日'];
 const WIN_RE = /^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}$/;
@@ -28,6 +29,9 @@ function fill(o) {
   $('mouseEvery').value = o.mouseEveryMin;
   $('gapMin').value = o.gapSeconds[0]; $('gapMax').value = o.gapSeconds[1];
   $('autoNext').checked = !!o.autoNextCourse;
+  $('studySubjects').checked = !!o.studySubjects;
+  $('subjectTarget').value = o.subjectTargetHours;
+  $('subjectElective').checked = !!o.subjectElective;
   $('keepAwake').checked = !!o.keepAwake;
   $('notify').checked = !!o.notify;
   buildDays(o.days);
@@ -46,6 +50,7 @@ function collect() {
     mouseEveryMin: num('mouseEvery'),
     gapSeconds: [num('gapMin'), num('gapMax')],
     autoNextCourse: $('autoNext').checked, keepAwake: $('keepAwake').checked, notify: $('notify').checked,
+    studySubjects: $('studySubjects').checked, subjectTargetHours: num('subjectTarget'), subjectElective: $('subjectElective').checked,
   };
 }
 // 填错的东西当场报出来，不静默丢弃——时间段写错会被内容脚本忽略成「全天学」，那是最坑人的一种失败
@@ -58,6 +63,7 @@ function problems(o) {
   if (!(o.breakMin >= 1)) p.push('每次休息至少 1 分钟');
   if (!(o.mouseEveryMin >= 1)) p.push('鼠标移动间隔至少 1 分钟');
   if (!(o.gapSeconds[0] >= 0) || !(o.gapSeconds[1] >= o.gapSeconds[0])) p.push('换课前停留的秒数要填对（最大不能小于最小）');
+  if (!(o.subjectTargetHours >= 0)) p.push('网络自学目标学时要填 0 或更大的数（0 = 不限）');
   return p;
 }
 function hint(msg, isErr) {
@@ -79,6 +85,7 @@ function trySave(o, msg) {
 const PHASES = {
   studying: ['运行中，正在学习', 'ok'], waiting: ['等待中', 'warn'], course_done: ['课程已学完', 'ok'], needs_human: ['需要人工处理', 'warn'],
   conflict: ['课程被顶掉', 'warn'], all_done: ['全部学完', 'ok'], stuck: ['换课未跳转', 'warn'],
+  doc_wait: ['等文档读完', 'warn'],
   disabled: ['已暂停', 'off'], idle: ['未打开课程页面', 'warn'], loading: ['页面加载中…', 'warn'], paused: ['视频未播放', 'warn'],
 };
 function notifyText(perm) {
@@ -106,6 +113,12 @@ function renderStatus(s) {
     : '—';
   $('klass').textContent = s.classPending >= 0
     ? (s.classPending ? '还剩 ' + s.classPending + ' / ' + s.classTotal + ' 门未完成' : '全部 ' + s.classTotal + ' 门已学完')
+    : '—';
+  $('self').textContent = s.selfHours != null
+    ? s.selfHours + ' / ' + (s.selfTarget > 0 ? s.selfTarget + ' 学时' : '不限') + '（不含培训班）'
+    : (s.studySubjects ? '学完培训班后开始统计' : '未开启专题学习');
+  $('subject').textContent = s.subject && s.subject.name
+    ? '《' + s.subject.name + '》' + (s.subject.pending > 0 ? '还剩 ' + s.subject.pending + ' / ' + s.subject.total + ' 门' : '课程都学完了')
     : '—';
   $('today').textContent = s.todayMinutes != null ? s.todayMinutes + ' 分钟' : '—';
   $('reason').textContent = s.reason || '—';
