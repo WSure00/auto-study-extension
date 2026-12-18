@@ -39,7 +39,7 @@
     classTotal: 0, classPending: -1, classStatsFor: '', classStatsAt: 0, classStatsFailAt: 0, classStatsBusy: false,
     phase: 'idle', reason: '', logs: [],
     // 专题（网络自学）：queue = 专题列表（按平台顺序），done = 本次运行学过的课程 id → 学时
-    subj: { queue: [], idx: 0, page: 0, exhausted: false, cur: null, done: {}, hourOf: {}, base: null, baseAt: 0, warned: {} },
+    subj: { queue: [], idx: 0, page: 0, exhausted: false, cur: null, done: {}, hourOf: {}, base: null, baseAt: 0, warned: {}, initFor: '' },
   };
 
   // 把面板存进来的设置收拾干净：数值给下限，避免 0 / 负数 / 反序把插件弄成永久暂停
@@ -538,6 +538,21 @@
       return;
     }
     if (!onCoursePage()) return; // 非课程页面不发布状态，避免覆盖课程页的状态
+    // 刚打开课程页：后台补一次「网络自学学时」和当前专题，面板立刻有数（不阻塞主循环）
+    const pageCourse = currentCourseId();
+    if (pageCourse && st.subj.initFor !== pageCourse) {
+      st.subj.initFor = pageCourse;
+      (async () => {
+        try {
+          if (!st.subj.base) await refreshSelfBase();
+          const sid = subjectId();
+          if (sid && (!st.subj.cur || st.subj.cur.id !== sid)) {
+            const secs = await fetchSubjectCourses(sid);
+            if (secs) st.subj.cur = { id: sid, name: await subjectName(sid), total: secs.filter((x) => x.type === 10).length, pending: pendingCourses(secs).length };
+          }
+        } catch (e) { /* ignore */ }
+      })();
+    }
     refreshClassStats(false);    // 培训班还剩几门：进课程页 / 换课后拉一次，不阻塞主循环
     if (!opt.enabled) { pause(); st.phase = 'disabled'; st.reason = '已在插件里暂停，点「开始」继续'; publish(); return; }
     if (st.jumping) {
