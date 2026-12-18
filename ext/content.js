@@ -36,6 +36,7 @@
     conflictNotified: false, nextTryAt: 0,
     allDone: false, jumpAt: 0, stuckUntil: 0, playError: '',
     lastVT: -1, stuckAt: 0, stuckReloads: 0, loadSince: 0, loadReloads: 0,   // 视频 / 目录卡住时的自愈
+    hiddenSince: 0, hiddenNotified: false,                                    // 窗口被最小化 / 遮住
     classTotal: 0, classPending: -1, classStatsFor: '', classStatsAt: 0, classStatsFailAt: 0, classStatsBusy: false,
     phase: 'idle', reason: '', logs: [],
     // 专题（网络自学）：queue = 专题列表（按平台顺序），done = 本次运行学过的课程 id → 学时
@@ -551,6 +552,18 @@
       return;
     }
     if (!onCoursePage()) return; // 非课程页面不发布状态，避免覆盖课程页的状态
+    // 标签页被最小化 / 完全遮住：平台会停止记录学习进度（视频还在播也不算数），提醒一次后等窗口恢复
+    if (document.hidden) {
+      if (!st.hiddenSince) st.hiddenSince = Date.now();
+      if (!st.hiddenNotified && Date.now() - st.hiddenSince > 60000) {
+        st.hiddenNotified = true;
+        st.phase = 'hidden';
+        st.reason = '课程页被最小化或完全遮住了，平台不记学习进度，请把窗口恢复出来';
+        log(st.reason); notify('需要你处理', st.reason + '。'); publish();
+      }
+      return;
+    }
+    if (st.hiddenSince) { st.hiddenSince = 0; st.hiddenNotified = false; if (st.phase === 'hidden') { st.phase = 'loading'; st.reason = ''; } }
     // 刚打开课程页：后台补一次「网络自学学时」和当前专题，面板立刻有数（不阻塞主循环）
     const pageCourse = currentCourseId();
     if (pageCourse && st.subj.initFor !== pageCourse) {

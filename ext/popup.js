@@ -179,7 +179,7 @@ function trySave(o, msg) {
 const PHASES = {
   studying: ['运行中，正在学习', 'ok'], waiting: ['等待中', 'warn'], course_done: ['课程已学完', 'ok'], needs_human: ['需要人工处理', 'warn'],
   conflict: ['课程被顶掉', 'warn'], all_done: ['全部学完', 'ok'], stuck: ['换课未跳转', 'warn'],
-  doc_wait: ['等文档读完', 'warn'],
+  doc_wait: ['等文档读完', 'warn'], hidden: ['窗口被遮住', 'warn'],
   disabled: ['已暂停', 'off'], idle: ['未打开课程页面', 'warn'], loading: ['页面加载中…', 'warn'], paused: ['视频未播放', 'warn'],
 };
 function notifyText(perm) {
