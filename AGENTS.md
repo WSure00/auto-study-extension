@@ -34,6 +34,17 @@ bash scripts/ship.sh "<type>: <中文说明>"
 - 发版后顺手确认一下：`gh release view v<version> --json url,assets`（或 `gh run list --limit 1`），
   把 Release 页面链接和 zip 直链告诉本人。
 
+## 发版后：别去动本机用户的 Chrome
+
+用户在自己 Chrome 里装的是「加载已解压的扩展程序」的副本（Chrome 会把文件复制进
+`~/.config/google-chrome/<profile>/UnpackedExtensions/…`），所以仓库里改了源码、GitHub 发了版，他那边不会自动更新。
+发版后**只告诉用户版本号和要加载的目录**（本机是 `/home/mi/ssd_1t/tools/auto-learn-extension/ext`，或 Release 里的 zip），
+让他自己在 `chrome://extensions` 删除旧版再加载。
+
+**不要**用 xdotool（`windowactivate` / `type` / `key`）去操作他正在用的 Chrome：他在用电脑时焦点随时会变，
+按键会跑进他正聚焦的窗口；中文输入法还会把敲的 ASCII 吃成拼音。2026-12-18 就这样把一串乱码敲进了用户的聊天框，
+用户明确说「算了你别做了，我自己安装吧」。自己起的独立 Chrome（远程调试端口 9444，见「真实平台实测」）不受此限。
+
 ## 不要做的事
 
 - 不要提交密钥、token、Cookie、`*.pem`、账号信息。
