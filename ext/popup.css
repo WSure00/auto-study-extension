@@ -8,7 +8,10 @@ header h1 { margin: 0 0 4px; font-size: 15px; }
 .card { margin: 10px 12px; padding: 10px 12px; background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .card h2 { margin: 0 0 6px; font-size: 13px; color: #555; }
 .row { display: flex; gap: 8px; padding: 2px 0; }
-.k { flex: 0 0 78px; color: #666; } .v { flex: 1; word-break: break-all; }
+.k { flex: 0 0 78px; color: #666; } .v { flex: 1; min-width: 0; word-break: break-all; }
+/* 专题名 / 小节名：只占一行，太长省略，鼠标移上去看全文 */
+.v.ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip { flex: 0 0 auto; font-size: 11px; color: #666; white-space: nowrap; }
 .btns { display: flex; gap: 8px; margin-top: 8px; }
 button { flex: 1; padding: 6px 0; border: 1px solid #c9d1d9; border-radius: 6px; background: #f6f8fa; cursor: pointer; font-size: 13px; }
 button:hover { background: #eef1f4; }

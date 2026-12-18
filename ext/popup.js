@@ -200,7 +200,15 @@ function renderStatus(s) {
   const [txt, cls] = PHASES[s.phase] || [s.phase, 'warn'];
   ph.textContent = txt + (s.updated ? '（更新于 ' + new Date(s.updated).toTimeString().slice(0, 8) + '）' : '');
   ph.className = 'phase ' + cls;
-  $('section').textContent = s.section || '—';
+  // 专题名 / 小节名：只占一行，太长省略；鼠标移上去（title）看全文。右边固定放「还剩几门」「状态 + 剩余时间」
+  const sub = s.subject && s.subject.name ? s.subject : null;
+  $('subject').textContent = sub ? '《' + sub.name + '》' : '—';
+  $('subject').title = sub ? sub.name : '';
+  $('subjectMeta').textContent = sub ? (sub.pending > 0 ? '还剩 ' + sub.pending + '/' + sub.total + ' 门' : '课程都学完了') : '';
+  const secName = s.sectionName || s.section || '';
+  $('section').textContent = secName || '—';
+  $('section').title = secName ? (s.section || secName) : '';   // 悬停显示完整的一行（必修 · 名称 · 类型 · 状态 · 剩余）
+  $('sectionMeta').textContent = s.sectionMeta || '';
   $('videoTime').textContent = s.videoTime || '—';
   $('course').textContent = s.secTotal
     ? (s.secTotal - s.secPending) + ' / ' + s.secTotal + ' 小节已学' + (s.secPending ? '，还剩 ' + s.secPending + ' 节' : '')
@@ -211,9 +219,7 @@ function renderStatus(s) {
   $('self').textContent = s.selfHours != null
     ? s.selfHours + ' / ' + (s.selfTarget > 0 ? s.selfTarget + ' 学时' : '不限') + '（不含培训班）'
     : (s.studySubjects ? '学完培训班后开始统计' : '未开启专题学习');
-  $('subject').textContent = s.subject && s.subject.name
-    ? '《' + s.subject.name + '》' + (s.subject.pending > 0 ? '还剩 ' + s.subject.pending + ' / ' + s.subject.total + ' 门' : '课程都学完了')
-    : '—';
+  $('subject').textContent = sub ? '《' + sub.name + '》' : '—';
   $('today').textContent = s.todayMinutes != null ? s.todayMinutes + ' 分钟' : '—';
   $('reason').textContent = s.reason || '—';
   $('reasonRow').style.display = s.reason ? '' : 'none';

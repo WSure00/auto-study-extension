@@ -105,7 +105,8 @@
       const focused = list.find((s) => s.focus);
       chrome.storage.local.set({
         status: {
-          phase: st.phase, reason: st.reason, course: currentCourseId(), section: (focused ? focused.text.slice(0, 60) : ''),
+          phase: st.phase, reason: st.reason, course: currentCourseId(), section: (focused ? focused.text.slice(0, 200) : ''),   // 整行文字：面板悬停时显示
+          sectionName: focused ? focused.name : '', sectionMeta: focused ? [focused.status, focused.left].filter(Boolean).join(' ') : '',
           videoTime: v ? Math.floor(v.currentTime) + '/' + Math.floor(v.duration || 0) + ' 秒' : '',
           secTotal: list.length, secPending: list.filter(isPending).length,       // 本课程小节进度
           classTotal: st.classTotal, classPending: st.classPending,                // 培训班还剩几门
@@ -184,13 +185,25 @@
   }
 
   // ---------- 小节 ----------
+  const textOf = (el, attr) => {
+    if (!el) return '';
+    const v = el.innerText || (attr && el.getAttribute(attr)) || '';
+    return v.replace(/\s+/g, ' ').trim();
+  };
   function sections() {
-    return Array.from(document.querySelectorAll('dl.chapter-list-box')).map((dl) => ({
-      id: (dl.id || '').replace(/^D\d+show-sections/, ''),
-      text: dl.innerText.replace(/\s+/g, ' '),
-      type: ((dl.querySelector('.item.sub-text') || {}).innerText || ''),
-      focus: dl.className.indexOf('focus') > -1,
-    }));
+    return Array.from(document.querySelectorAll('dl.chapter-list-box')).map((dl) => {
+      const id = (dl.id || '').replace(/^D\d+show-sections/, '');
+      return {
+        id: id,
+        text: dl.innerText.replace(/\s+/g, ' '),
+        // 小节名 / 状态 / 剩余时间拆开给面板：名字太长只显示一行，状态和剩余时间固定在右边
+        name: textOf(dl.querySelector('.chapter-item .text-overflow'), 'title'),
+        status: textOf(dl.querySelector('[id$="finishStatus-' + id + '"]')),
+        left: textOf(dl.querySelector('[id$="time-' + id + '"]')),
+        type: ((dl.querySelector('.item.sub-text') || {}).innerText || ''),
+        focus: dl.className.indexOf('focus') > -1,
+      };
+    });
   }
   const isPending = (s) => PENDING.test(s.text);
   const isMedia = (s) => /视频|音频/.test(s.type);
