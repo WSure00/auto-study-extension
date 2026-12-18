@@ -5,12 +5,91 @@ const DEFAULTS = {
   studySubjects: true, subjectTargetHours: 50, subjectElective: true,
 };
 const DAY_NAMES = ['一', '二', '三', '四', '五', '六', '日'];
-const WIN_RE = /^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}$/;
+const WIN_RE = /^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/;
+const WIN_SPLIT = /[,，;；\n]/;
 const $ = (id) => document.getElementById(id);
 let current = Object.assign({}, DEFAULTS);
 let filledKey = '';   // 上次填进表单的设置：只有设置真的变了才重填，否则每 2 秒刷新会把正在勾的选项冲掉
 let hintTimer = 0;
+let winRows = [];     // 每天学习时间段：[{ start: '08:30', end: '12:00' }]，空 = 全天
 
+// ---------- 每天学习时间段：用时间选择器一行一行选，不再手写「08:30-12:00, 13:30-18:00」 ----------
+// 存取格式没变（还是 'HH:MM-HH:MM' 用逗号分隔），所以内容脚本和以前存下来的设置都照常能用
+const pad2 = (h) => String(h).padStart(2, '0');
+function parseWindows(text) {
+  const rows = []; let bad = 0;
+  String(text || '').split(WIN_SPLIT).map((w) => w.trim()).filter(Boolean).forEach((w) => {
+    const m = WIN_RE.exec(w);
+    if (m) rows.push({ start: pad2(m[1]) + ':' + m[2], end: pad2(m[3]) + ':' + m[4] });
+    else bad += 1;
+  });
+  return { rows, bad };
+}
+function windowsText() { return winRows.map((r) => r.start + '-' + r.end).join(', '); }
+function rowCrossesMidnight(r) { return !!(r.start && r.end && r.end <= r.start); }
+function renderWindows() {
+  const box = $('winList');
+  box.innerHTML = '';
+  if (!winRows.length) {
+    const e = document.createElement('div');
+    e.className = 'win-empty';
+    e.textContent = '不限时间段，从早到晚都学。只想在固定时间学，就点下面的「＋ 添加时间段」。';
+    box.appendChild(e);
+  }
+  winRows.forEach((r, i) => {
+    const row = document.createElement('div'); row.className = 'win-row';
+    const time = (k, label) => {
+      const el = document.createElement('input');
+      el.type = 'time'; el.step = '60'; el.value = r[k]; el.dataset.i = i; el.dataset.k = k;
+      el.setAttribute('aria-label', '第 ' + (i + 1) + ' 段' + label);
+      return el;
+    };
+    const dash = document.createElement('span'); dash.className = 'dash'; dash.textContent = '至';
+    const badge = document.createElement('span'); badge.className = 'badge'; badge.textContent = '到次日'; badge.hidden = !rowCrossesMidnight(r);
+    const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'rm'; rm.textContent = '✕'; rm.title = '删除这一段'; rm.dataset.i = i;
+    rm.setAttribute('aria-label', '删除第 ' + (i + 1) + ' 段');
+    row.append(time('start', '开始时间'), dash, time('end', '结束时间'), badge, rm);
+    box.appendChild(row);
+  });
+  $('allDay').checked = !winRows.length;
+  $('addWin').hidden = winRows.length >= 6;   // 一天分太多段没意义，也防止误点出一堆空行
+  updateWinSummary();
+}
+function updateWinSummary() {
+  const mins = (h) => { const p = h.split(':'); return (+p[0]) * 60 + (+p[1]); };
+  let total = 0;
+  winRows.forEach((r) => { if (!r.start || !r.end) return; let d = mins(r.end) - mins(r.start); if (d <= 0) d += 1440; total += d; });
+  const hours = Math.round(total / 6) / 10;
+  const cap = parseFloat($('maxHours').value);
+  let s = '';
+  if (!winRows.length) s = '「每天最多学习」仍然生效' + (cap > 0 ? '（' + cap + ' 小时）' : '') + '。';
+  else if (!total) s = '把开始和结束时间选上。';
+  else s = '时间段加起来每天 ' + hours + ' 小时' + (cap > 0 && hours > cap ? '，但「每天最多学习」是 ' + cap + ' 小时，学满就停' : '') + '。';
+  $('winSum').textContent = s;
+}
+$('winList').addEventListener('input', (ev) => {
+  const t = ev.target;
+  if (!t.dataset || t.dataset.i == null || !t.dataset.k) return;
+  const r = winRows[+t.dataset.i];
+  r[t.dataset.k] = t.value;
+  t.closest('.win-row').querySelector('.badge').hidden = !rowCrossesMidnight(r);
+  updateWinSummary();
+});
+$('winList').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button.rm');
+  if (!b) return;
+  winRows.splice(+b.dataset.i, 1);
+  renderWindows();
+});
+$('addWin').onclick = () => { winRows.push({ start: '08:30', end: '18:00' }); renderWindows(); };
+$('allDay').onchange = () => {
+  if ($('allDay').checked) winRows = [];
+  else if (!winRows.length) winRows = [{ start: '08:30', end: '18:00' }];   // 取消「全天」时先给一段，照着改就行
+  renderWindows();
+};
+$('maxHours').addEventListener('input', updateWinSummary);
+
+// ---------- 每周学习日：勾「每天」= 每天都学；取消后自己挑星期 ----------
 function buildDays(selected) {
   $('days').innerHTML = '';
   for (let d = 1; d <= 7; d++) {
@@ -20,9 +99,25 @@ function buildDays(selected) {
     l.appendChild(c); l.appendChild(document.createTextNode('周' + DAY_NAMES[d - 1]));
     $('days').appendChild(l);
   }
+  syncDays();
 }
+function syncDays() {
+  const n = $('days').querySelectorAll('input:checked').length;
+  $('everyDay').checked = n === 0;
+  $('days').classList.toggle('off', n === 0);
+}
+$('days').addEventListener('change', syncDays);
+$('everyDay').onchange = () => {
+  if ($('everyDay').checked) $('days').querySelectorAll('input').forEach((c) => { c.checked = false; });
+  else { const first = $('days').querySelector('input'); if (first) first.checked = true; }   // 取消「每天」时至少先选周一
+  syncDays();
+};
 function fill(o) {
-  $('windows').value = o.windows;
+  const w = parseWindows(o.windows);
+  winRows = w.rows;
+  for (let k = 0; k < w.bad; k++) winRows.push({ start: '', end: '' });   // 以前存了格式不对的：留空行让人重选
+  renderWindows();
+  if (w.bad) hint('有 ' + w.bad + ' 段时间格式不对，已清空，请重新选择或删掉', true);
   $('maxHours').value = o.maxHoursPerDay;
   $('breakEvery').value = o.breakEveryMin;
   $('breakMin').value = o.breakMin;
@@ -42,7 +137,7 @@ function collect() {
   const num = (id) => { const v = parseFloat($(id).value); return isFinite(v) ? v : NaN; }; // 填错就留 NaN，交给 problems() 报出来
   return {
     enabled: current.enabled,
-    windows: $('windows').value.trim(),
+    windows: windowsText(),
     days: Array.from($('days').querySelectorAll('input:checked')).map((c) => +c.value),
     maxHoursPerDay: num('maxHours'),
     breakEveryMin: num('breakEvery'),
@@ -53,11 +148,10 @@ function collect() {
     studySubjects: $('studySubjects').checked, subjectTargetHours: num('subjectTarget'), subjectElective: $('subjectElective').checked,
   };
 }
-// 填错的东西当场报出来，不静默丢弃——时间段写错会被内容脚本忽略成「全天学」，那是最坑人的一种失败
+// 填错的东西当场报出来，不静默丢弃——时间段没选完整就保存，等于把「全天学」悄悄写进去了
 function problems(o) {
   const p = [];
-  const bad = String(o.windows || '').split(/[,，;；\n]/).map((w) => w.trim()).filter(Boolean).filter((w) => !WIN_RE.test(w));
-  if (bad.length) p.push('时间段格式不对：' + bad.join('、') + '（应写成 08:30-12:00）');
+  winRows.forEach((r, i) => { if (!r.start || !r.end) p.push('第 ' + (i + 1) + ' 段时间没选完整（开始和结束都要选）'); });
   if (!(o.maxHoursPerDay > 0)) p.push('每天最多学习要大于 0');
   if (!(o.breakEveryMin >= 0)) p.push('连续学习分钟数要填 0 或更大的数');
   if (!(o.breakMin >= 1)) p.push('每次休息至少 1 分钟');
@@ -98,7 +192,7 @@ function notifyText(perm) {
 }
 function renderStatus(s) {
   const ph = $('phase');
-  if (!s) { ph.textContent = '在 mooc.ctt.cn 打开课程页面后开始工作'; ph.className = 'phase warn'; return; }
+  if (!s) { ph.textContent = '在 mooc.ctt.cn 打开课程页面后开始工作'; ph.className = 'phase warn'; $('reasonRow').style.display = 'none'; return; }
   // 「被顶掉」只提示一次、之后不再更新，所以给它 10 分钟；其它状态 30 秒没更新就当作没在课程页
   if (s.updated && Date.now() - s.updated > (s.phase === 'conflict' ? 10 * 60000 : 30000)) {
     s = Object.assign({}, s, { phase: 'idle', reason: '插件最近没有活动，请在 mooc.ctt.cn 打开课程页面' });

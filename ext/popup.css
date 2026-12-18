@@ -20,6 +20,20 @@ button.primary:hover { background: #1a5fd0; }
 .tip { margin-top: 4px; font-size: 11px; color: #888; }
 .field { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
 .field > span:first-child { flex: 0 0 150px; color: #444; }
+/* 上下结构：标题一行，控件在下面（时间段列表、学习日） */
+.field.col { display: block; }
+.field.col > span:first-child { display: block; margin-bottom: 1px; }
+.win-list { margin: 2px 0 6px; }
+.win-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+.win-row input[type=time] { flex: 0 0 auto; width: 106px; padding: 4px 6px; border: 1px solid #c9d1d9; border-radius: 5px; font-size: 12px; font-family: inherit; }
+.win-row .dash { color: #888; }
+.win-row .badge { font-size: 11px; color: #9a5b00; background: #fff4e0; border-radius: 4px; padding: 1px 5px; white-space: nowrap; }
+.win-row .rm { flex: 0 0 auto; margin-left: auto; width: 24px; height: 24px; padding: 0; border: 1px solid #e1e4e8; border-radius: 50%; background: #fff; color: #999; font-size: 11px; line-height: 1; }
+.win-row .rm:hover { color: #c0392b; border-color: #c0392b; background: #fff5f5; }
+.win-empty { font-size: 12px; color: #888; padding: 4px 0 6px; }
+button.link { flex: 0 0 auto; padding: 4px 10px; border: 1px dashed #1f6feb; border-radius: 6px; background: #f0f6ff; color: #1f6feb; font-size: 12px; }
+button.link:hover { background: #e2eeff; }
+.days.off { opacity: .4; pointer-events: none; }
 input[type=text], input:not([type]) { flex: 1; padding: 4px 6px; border: 1px solid #c9d1d9; border-radius: 5px; font-size: 12px; }
 input[type=number] { width: 64px; padding: 4px 6px; border: 1px solid #c9d1d9; border-radius: 5px; font-size: 12px; }
 .pair { display: flex; align-items: center; gap: 4px; }

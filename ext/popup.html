@@ -31,8 +31,16 @@
 
   <section class="card">
     <h2>学习时间</h2>
-    <label class="field"><span>每天学习时间段</span><input id="windows" placeholder="08:30-12:00, 13:30-18:00（留空 = 全天）"></label>
-    <div class="field"><span>每周学习日</span>
+    <div class="field col">
+      <span>每天学习时间段</span>
+      <label class="check"><input id="allDay" type="checkbox"> 全天学习（不限时间段）</label>
+      <div id="winList" class="win-list"></div>
+      <button id="addWin" class="link" type="button">＋ 添加时间段</button>
+      <div id="winSum" class="tip"></div>
+    </div>
+    <div class="field col">
+      <span>每周学习日</span>
+      <label class="check"><input id="everyDay" type="checkbox"> 每天（周一～周日都学）</label>
       <span class="days" id="days"></span>
     </div>
     <label class="field"><span>每天最多学习（小时）</span><input id="maxHours" type="number" min="0.5" step="0.5"></label>
